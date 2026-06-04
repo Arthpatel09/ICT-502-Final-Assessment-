@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <h1>Shop</h1>
+        <p style="color:var(--muted);margin-bottom:1rem;">Browse our full catalogue. Use the filters below to narrow down.</p>
+
+        <form class="filter-bar" id="filterForm">
+            <select name="cat" id="catSelect"></select>
+            <input type="text" name="q" id="qInput" placeholder="Search products...">
+            <select name="sort" id="sortSelect">
+                <option value="newest">Newest</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="name">Name A-Z</option>
+            </select>
+            <input type="number" name="max" id="maxInput" min="0" step="1" placeholder="Max price">
+            <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+            <a class="btn btn-outline btn-sm" href="products.html">Reset</a>
+        </form>
+
+        <p id="resultsCount" style="margin-bottom:.75rem;"></p>
+        <div id="productsGrid" class="product-grid"></div>
+        <div id="noResults"></div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+
+        // Populate category select
+        const cats = DB.getCategories();
+        const catSel = document.getElementById('catSelect');
+        catSel.innerHTML = '<option value="">All categories</option>' +
+            cats.map(c => `<option value="${App.e(c.slug)}">${App.e(c.name)}</option>`).join('');
+
+        // Read query params
+        const params = new URLSearchParams(window.location.search);
+        const catSlug = params.get('cat') || '';
+        const q = (params.get('q') || '').toLowerCase();
+        const sort = params.get('sort') || 'newest';
+        const max = parseFloat(params.get('max')) || 0;
+
+        catSel.value = catSlug;
+        document.getElementById('qInput').value = params.get('q') || '';
+        document.getElementById('sortSelect').value = sort;
+        document.getElementById('maxInput').value = max > 0 ? max : '';
+
+        // Filter
+        let products = DB.getActiveProducts();
+        if (catSlug) {
+            const cat = DB.getCategoryBySlug(catSlug);
+            if (cat) products = products.filter(p => p.category_id === cat.id);
+        }
+        if (q) {
+            products = products.filter(p =>
+                p.name.toLowerCase().includes(q) ||
+                (p.description || '').toLowerCase().includes(q)
+            );
+        }
+        if (max > 0) products = products.filter(p => p.price <= max);
+
+        // Sort
+        if (sort === 'price_asc')      products.sort((a,b) => a.price - b.price);
+        else if (sort === 'price_desc') products.sort((a,b) => b.price - a.price);
+        else if (sort === 'name')       products.sort((a,b) => a.name.localeCompare(b.name));
+        else                            products.sort((a,b) => b.id - a.id); // newest
+
+        // Render
+        document.getElementById('resultsCount').innerHTML =
+            '<strong>' + products.length + '</strong> product(s) found';
+
+        if (products.length === 0) {
+            document.getElementById('noResults').innerHTML =
+                '<div class="alert alert-error">No products match your filters. Try clearing them and searching again.</div>';
+        } else {
+            document.getElementById('productsGrid').innerHTML = products.map(p => {
+                const cat = DB.getCategoryById(p.category_id);
+                return `
+                    <div class="product-card">
+                        <a href="product.html?id=${p.id}">
+                            <img src="${App.e(p.image_url)}" alt="${App.e(p.name)}" loading="lazy">
+                        </a>
+                        <div class="product-body">
+                            <div class="product-cat">${App.e(cat ? cat.name : '')}</div>
+                            <a href="product.html?id=${p.id}" class="product-name">${App.e(p.name)}</a>
+                            <div class="product-price">${App.price(p.price)}</div>
+                        </div>
+                        <div class="product-card-footer">
+                            <a href="product.html?id=${p.id}" class="btn btn-primary btn-block btn-sm">View Details</a>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // Auto-submit on filter change
+        catSel.addEventListener('change', () => document.getElementById('filterForm').submit());
+        document.getElementById('sortSelect').addEventListener('change',
+            () => document.getElementById('filterForm').submit());
+    })();
+    </script>
+</body>
+</html>

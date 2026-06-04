@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="form-card">
+            <h2>Sign In</h2>
+            <div id="alertBox"></div>
+            <form id="loginForm" novalidate>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" required>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit">Sign In</button>
+                <p class="auth-foot">New here? <a href="register.html">Create an account</a></p>
+                <p class="auth-foot" style="font-size:.8rem; color:var(--muted);">
+                    <strong>Demo accounts:</strong><br>
+                    admin@shopnest.local / Admin@1234<br>
+                    jane@example.com / Customer@1234
+                </p>
+            </form>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+        App.renderFlash();
+
+        if (DB.getSession()) {
+            window.location.href = 'account.html';
+            return;
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = App.validateForm(e.target, [
+                { name: 'email',    required: true, type: 'email', label: 'Email' },
+                { name: 'password', required: true, label: 'Password' }
+            ]);
+            if (!data) return;
+
+            const user = DB.getUserByEmail(data.email);
+            if (!user) {
+                App.showInlineAlert('alertBox', 'error', 'Invalid email or password.');
+                return;
+            }
+            const ok = await DB.verifyPassword(data.password, user.password_hash);
+            if (!ok) {
+                App.showInlineAlert('alertBox', 'error', 'Invalid email or password.');
+                return;
+            }
+            DB.setSession(user.id);
+            App.setFlash('success', 'Welcome back, ' + user.full_name + '!');
+            window.location.href = user.role === 'admin' ? 'admin/index.html' : 'account.html';
+        });
+    })();
+    </script>
+</body>
+</html>

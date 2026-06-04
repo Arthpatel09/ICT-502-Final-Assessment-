@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to ShopNest · ShopNest</title>
+    <meta name="description" content="ShopNest — your trusted online store for electronics, fashion, books and more.">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <section class="hero">
+            <h1>Welcome to ShopNest</h1>
+            <p>Quality products delivered across Australia. Electronics, fashion, books, home essentials and more — all in one trusted store.</p>
+            <a href="products.html" class="btn btn-accent">Shop Now &rarr;</a>
+        </section>
+
+        <section>
+            <h2 class="section-title">Shop by Category</h2>
+            <div class="product-grid" id="categoriesGrid"></div>
+        </section>
+
+        <section>
+            <h2 class="section-title">Featured Products</h2>
+            <div class="product-grid" id="featuredGrid"></div>
+        </section>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+        App.renderFlash('mainContent');
+
+        // Categories
+        const cats = DB.getCategories();
+        document.getElementById('categoriesGrid').innerHTML = cats.map(c => `
+            <a href="products.html?cat=${App.e(c.slug)}" class="cat-card">
+                <div class="cat-card-icon">${c.icon}</div>
+                <div class="product-body">
+                    <div class="product-name">${App.e(c.name)}</div>
+                    <div class="product-cat">${App.e(c.description)}</div>
+                </div>
+            </a>
+        `).join('');
+
+        // Featured products (latest 8 active)
+        const featured = DB.getActiveProducts().slice(-8).reverse();
+        document.getElementById('featuredGrid').innerHTML = featured.map(p => {
+            const cat = DB.getCategoryById(p.category_id);
+            return `
+                <div class="product-card">
+                    <a href="product.html?id=${p.id}">
+                        <img src="${App.e(p.image_url)}" alt="${App.e(p.name)}" loading="lazy">
+                    </a>
+                    <div class="product-body">
+                        <div class="product-cat">${App.e(cat ? cat.name : '')}</div>
+                        <a href="product.html?id=${p.id}" class="product-name">${App.e(p.name)}</a>
+                        <div class="product-price">${App.price(p.price)}</div>
+                    </div>
+                    <div class="product-card-footer">
+                        <a href="product.html?id=${p.id}" class="btn btn-primary btn-block btn-sm">View Details</a>
+                    </div>
+                </div>`;
+        }).join('');
+    })();
+    </script>
+</body>
+</html>

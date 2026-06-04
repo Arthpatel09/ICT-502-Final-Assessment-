@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Cart · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <h1>Your Shopping Cart</h1>
+        <div id="cartContent"></div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+        App.renderFlash();
+        render();
+
+        function render() {
+            const cart = DB.getCart();
+            const container = document.getElementById('cartContent');
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="alert alert-error" style="text-align:center; padding:2.5rem;">
+                        <p style="font-size:1.2rem;">🛒 Your cart is empty.</p>
+                        <a href="products.html" class="btn btn-primary" style="margin-top:1rem;">Browse Products</a>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="overflow-x:auto;">
+                <table class="cart-table">
+                    <thead>
+                        <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        ${cart.map(item => `
+                            <tr>
+                                <td>
+                                    <div style="display:flex; gap:.75rem; align-items:center;">
+                                        <img src="${App.e(item.image)}" alt="${App.e(item.name)}">
+                                        <a href="product.html?id=${item.id}">${App.e(item.name)}</a>
+                                    </div>
+                                </td>
+                                <td>${App.price(item.price)}</td>
+                                <td>
+                                    <input class="qty-input" type="number" min="1"
+                                        value="${item.quantity}" data-id="${item.id}" data-act="qty">
+                                </td>
+                                <td><strong>${App.price(item.price * item.quantity)}</strong></td>
+                                <td>
+                                    <button class="btn btn-danger btn-sm" data-id="${item.id}" data-act="remove">Remove</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                </div>
+
+                <div class="cart-summary" style="max-width:420px; margin-left:auto;">
+                    <div class="row"><span>Subtotal</span><span>${App.price(DB.cartTotal())}</span></div>
+                    <div class="row"><span>Shipping</span><span>Free</span></div>
+                    <div class="row total"><span>Total</span><span>${App.price(DB.cartTotal())}</span></div>
+                    <a href="checkout.html" class="btn btn-primary btn-block" style="margin-top:1rem;">
+                        Proceed to Checkout
+                    </a>
+                    <button id="clearBtn" class="btn btn-outline btn-block btn-sm" style="margin-top:.5rem;">Clear Cart</button>
+                </div>
+            `;
+
+            // Wire up events
+            container.querySelectorAll('[data-act="qty"]').forEach(el => {
+                el.addEventListener('change', (e) => {
+                    DB.updateCartItem(+e.target.dataset.id, +e.target.value);
+                    App.injectChrome(''); // refresh cart badge
+                    render();
+                });
+            });
+            container.querySelectorAll('[data-act="remove"]').forEach(el => {
+                el.addEventListener('click', (e) => {
+                    if (!confirm('Remove this item?')) return;
+                    DB.removeFromCart(+e.target.dataset.id);
+                    App.injectChrome('');
+                    render();
+                });
+            });
+            const clearBtn = document.getElementById('clearBtn');
+            if (clearBtn) clearBtn.addEventListener('click', () => {
+                if (!confirm('Clear the entire cart?')) return;
+                DB.clearCart();
+                App.injectChrome('');
+                render();
+            });
+        }
+    })();
+    </script>
+</body>
+</html>

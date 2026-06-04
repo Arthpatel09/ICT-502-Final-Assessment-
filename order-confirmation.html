@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmed · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div id="content"></div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+
+        const session = App.requireLogin();
+        if (!session) return;
+
+        const id = +App.getQueryParam('id');
+        const order = DB.getOrder(id);
+
+        if (!order || order.user_id !== session.id) {
+            window.location.href = 'account.html';
+            return;
+        }
+
+        document.getElementById('content').innerHTML = `
+            <div class="form-card wide" style="text-align:center;">
+                <div style="font-size:4rem;">✅</div>
+                <h2>Thank you for your order!</h2>
+                <p style="margin:.5rem 0 1.5rem;">
+                    Your order <strong>${App.e(order.order_reference)}</strong> has been confirmed.<br>
+                    A confirmation has been recorded against your account.
+                </p>
+            </div>
+
+            <div class="form-card wide" style="text-align:left;">
+                <h3 style="margin-bottom:1rem;">Order Details</h3>
+                <p><strong>Reference:</strong> ${App.e(order.order_reference)}</p>
+                <p><strong>Status:</strong>
+                   <span class="badge badge-${App.e(order.status)}">${App.e(order.status.charAt(0).toUpperCase() + order.status.slice(1))}</span></p>
+                <p><strong>Placed:</strong> ${new Date(order.created_at).toLocaleString()}</p>
+                <p><strong>Shipping to:</strong><br>${App.e(order.shipping_address).replace(/\n/g,'<br>')}</p>
+                <p><strong>Payment:</strong> ${App.e(order.payment_method)}</p>
+
+                <table class="data-table" style="margin-top:1rem;">
+                    <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr></thead>
+                    <tbody>
+                        ${order.items.map(it => `
+                            <tr>
+                                <td>${App.e(it.name)}</td>
+                                <td>${it.quantity}</td>
+                                <td>${App.price(it.price)}</td>
+                                <td>${App.price(it.price * it.quantity)}</td>
+                            </tr>
+                        `).join('')}
+                        <tr><td colspan="3" style="text-align:right;"><strong>Total</strong></td>
+                            <td><strong>${App.price(order.total_amount)}</strong></td></tr>
+                    </tbody>
+                </table>
+
+                <div style="text-align:center; margin-top:1.5rem;">
+                    <a href="account.html" class="btn btn-outline">View All Orders</a>
+                    <a href="products.html" class="btn btn-primary">Continue Shopping</a>
+                </div>
+            </div>
+        `;
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products · Admin · ShopNest</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="admin-shell">
+            <aside class="admin-sidebar">
+                <h3>Admin Menu</h3>
+                <a href="index.html">📊 Dashboard</a>
+                <a href="products.html" class="active">📦 Products</a>
+                <a href="orders.html">🧾 Orders</a>
+                <a href="users.html">👥 Users</a>
+                <a href="../index.html" style="margin-top:1rem; color:var(--muted);">← Back to store</a>
+            </aside>
+            <section id="content"></section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="../assets/js/db.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('../');
+        if (!App.requireAdmin()) return;
+        App.renderFlash();
+        render();
+
+        function render() {
+            const products = DB.getProducts().sort((a,b)=>b.id-a.id);
+            document.getElementById('content').innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h1>Products</h1>
+                    <a href="add-product.html" class="btn btn-primary">+ Add Product</a>
+                </div>
+
+                <table class="data-table" style="margin-top:1rem;">
+                    <thead>
+                        <tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th>
+                            <th>Stock</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        ${products.map(p => {
+                            const cat = DB.getCategoryById(p.category_id);
+                            return `
+                                <tr>
+                                    <td><img src="${App.e(p.image_url)}" alt=""
+                                            style="width:50px;height:50px;object-fit:cover;border-radius:4px;"></td>
+                                    <td>${App.e(p.name)}</td>
+                                    <td>${App.e(cat ? cat.name : '—')}</td>
+                                    <td>${App.price(p.price)}</td>
+                                    <td>${p.stock}</td>
+                                    <td>
+                                        ${p.is_active === false
+                                            ? '<span class="badge badge-cancelled">Inactive</span>'
+                                            : '<span class="badge badge-confirmed">Active</span>'}
+                                    </td>
+                                    <td style="white-space:nowrap;">
+                                        <a href="edit-product.html?id=${p.id}" class="btn btn-sm btn-outline">Edit</a>
+                                        <button class="btn btn-danger btn-sm" data-act="del" data-id="${p.id}">Delete</button>
+                                    </td>
+                                </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.querySelectorAll('[data-act="del"]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!confirm('Deactivate this product?')) return;
+                    DB.deleteProduct(+btn.dataset.id);
+                    App.setFlash('success', 'Product deactivated.');
+                    window.location.reload();
+                });
+            });
+        }
+    })();
+    </script>
+</body>
+</html>

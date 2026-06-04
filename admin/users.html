@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users · Admin · ShopNest</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="admin-shell">
+            <aside class="admin-sidebar">
+                <h3>Admin Menu</h3>
+                <a href="index.html">📊 Dashboard</a>
+                <a href="products.html">📦 Products</a>
+                <a href="orders.html">🧾 Orders</a>
+                <a href="users.html" class="active">👥 Users</a>
+                <a href="../index.html" style="margin-top:1rem; color:var(--muted);">← Back to store</a>
+            </aside>
+            <section id="content"></section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="../assets/js/db.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('../');
+        if (!App.requireAdmin()) return;
+
+        const users = DB.getUsers().sort((a,b) => b.id - a.id);
+        const orders = DB.getOrders();
+
+        document.getElementById('content').innerHTML = `
+            <h1>Users</h1>
+            <table class="data-table">
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Phone</th>
+                    <th>Orders</th><th>Total Spent</th><th>Joined</th></tr></thead>
+                <tbody>
+                    ${users.map(u => {
+                        const userOrders = orders.filter(o => o.user_id === u.id);
+                        const totalSpent = userOrders.reduce((s,o) => s + o.total_amount, 0);
+                        return `
+                            <tr>
+                                <td>${App.e(u.full_name)}</td>
+                                <td>${App.e(u.email)}</td>
+                                <td>
+                                    ${u.role === 'admin'
+                                        ? '<span class="badge badge-shipped">Admin</span>'
+                                        : '<span class="badge badge-confirmed">Customer</span>'}
+                                </td>
+                                <td>${App.e(u.phone || '—')}</td>
+                                <td>${userOrders.length}</td>
+                                <td>${App.price(totalSpent)}</td>
+                                <td>${new Date(u.created_at).toLocaleDateString('en-AU')}</td>
+                            </tr>`;
+                    }).join('')}
+                </tbody>
+            </table>
+        `;
+    })();
+    </script>
+</body>
+</html>

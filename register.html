@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="form-card">
+            <h2>Create Your Account</h2>
+            <div id="alertBox"></div>
+            <form id="regForm" novalidate>
+                <div class="form-group">
+                    <label for="full_name">Full Name *</label>
+                    <input id="full_name" name="full_name" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email Address *</label>
+                    <input id="email" name="email" type="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">Phone</label>
+                    <input id="phone" name="phone">
+                </div>
+                <div class="form-group">
+                    <label for="address">Shipping Address</label>
+                    <textarea id="address" name="address" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password * (min 8 characters)</label>
+                    <input id="password" name="password" type="password" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirm">Confirm Password *</label>
+                    <input id="confirm" name="confirm" type="password" required>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit">Create Account</button>
+                <p class="auth-foot">Already have an account? <a href="login.html">Sign in</a></p>
+            </form>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+
+        if (DB.getSession()) {
+            window.location.href = 'account.html';
+            return;
+        }
+
+        document.getElementById('regForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = App.validateForm(e.target, [
+                { name: 'full_name', required: true, min: 2,  label: 'Full Name' },
+                { name: 'email',     required: true, type: 'email', label: 'Email' },
+                { name: 'password',  required: true, min: 8,  label: 'Password' },
+                { name: 'confirm',   required: true, match: 'password', label: 'Confirm' }
+            ]);
+            if (!data) return;
+
+            try {
+                await DB.addUser({
+                    full_name: data.full_name,
+                    email:     data.email,
+                    password:  data.password,
+                    phone:     e.target.phone.value.trim(),
+                    address:   e.target.address.value.trim()
+                });
+                App.setFlash('success', 'Account created. Please log in to continue.');
+                window.location.href = 'login.html';
+            } catch (err) {
+                App.showInlineAlert('alertBox', 'error', err.message);
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

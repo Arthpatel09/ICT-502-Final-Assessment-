@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Product · Admin · ShopNest</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="admin-shell">
+            <aside class="admin-sidebar">
+                <h3>Admin Menu</h3>
+                <a href="index.html">📊 Dashboard</a>
+                <a href="products.html" class="active">📦 Products</a>
+                <a href="orders.html">🧾 Orders</a>
+                <a href="users.html">👥 Users</a>
+                <a href="../index.html" style="margin-top:1rem; color:var(--muted);">← Back to store</a>
+            </aside>
+            <section>
+                <h1>Add Product</h1>
+                <div id="alertBox"></div>
+                <form id="prodForm" class="form-card wide" style="margin:0;" novalidate>
+                    <div class="form-group">
+                        <label>Name *</label>
+                        <input name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Category *</label>
+                        <select name="category_id" id="catSelect" required>
+                            <option value="">— Select —</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea name="description" rows="4"></textarea>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+                        <div class="form-group">
+                            <label>Price (AUD) *</label>
+                            <input name="price" type="number" step="0.01" min="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Stock *</label>
+                            <input name="stock" type="number" min="0" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Image URL</label>
+                        <input name="image_url" placeholder="https://...">
+                        <p class="form-helper">Paste a public image URL. Leave blank for placeholder.</p>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Save Product</button>
+                    <a href="products.html" class="btn btn-outline">Cancel</a>
+                </form>
+            </section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="../assets/js/db.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('../');
+        if (!App.requireAdmin()) return;
+
+        // Populate categories
+        const cats = DB.getCategories();
+        document.getElementById('catSelect').innerHTML +=
+            cats.map(c => `<option value="${c.id}">${App.e(c.name)}</option>`).join('');
+
+        document.getElementById('prodForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const data = App.validateForm(e.target, [
+                { name: 'name',        required: true, label: 'Name' },
+                { name: 'category_id', required: true, label: 'Category' },
+                { name: 'price',       required: true, type: 'number', minVal: 0.01, label: 'Price' },
+                { name: 'stock',       required: true, type: 'number', minVal: 0,    label: 'Stock' }
+            ]);
+            if (!data) return;
+
+            DB.addProduct({
+                category_id: +data.category_id,
+                name: data.name,
+                description: e.target.description.value.trim(),
+                price: parseFloat(data.price),
+                stock: parseInt(data.stock, 10),
+                image_url: e.target.image_url.value.trim() ||
+                           'https://via.placeholder.com/600x400?text=No+Image'
+            });
+            App.setFlash('success', 'Product added.');
+            window.location.href = 'products.html';
+        });
+    })();
+    </script>
+</body>
+</html>

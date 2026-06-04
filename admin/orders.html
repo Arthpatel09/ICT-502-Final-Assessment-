@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders · Admin · ShopNest</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="admin-shell">
+            <aside class="admin-sidebar">
+                <h3>Admin Menu</h3>
+                <a href="index.html">📊 Dashboard</a>
+                <a href="products.html">📦 Products</a>
+                <a href="orders.html" class="active">🧾 Orders</a>
+                <a href="users.html">👥 Users</a>
+                <a href="../index.html" style="margin-top:1rem; color:var(--muted);">← Back to store</a>
+            </aside>
+            <section id="content"></section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="../assets/js/db.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('../');
+        if (!App.requireAdmin()) return;
+        App.renderFlash();
+        render();
+
+        function render() {
+            const statusFilter = App.getQueryParam('status') || '';
+            let orders = DB.getOrders().sort((a,b) => b.id - a.id);
+            if (statusFilter) orders = orders.filter(o => o.status === statusFilter);
+
+            const statuses = ['pending','confirmed','shipped','delivered','cancelled'];
+
+            document.getElementById('content').innerHTML = `
+                <h1>Orders</h1>
+                <form class="filter-bar" id="filterForm">
+                    <label>Filter by status:</label>
+                    <select name="status" id="statusSel">
+                        <option value="">All</option>
+                        ${statuses.map(s => `<option value="${s}" ${s===statusFilter?'selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+                    </select>
+                </form>
+
+                <table class="data-table">
+                    <thead><tr><th>Ref</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        ${orders.map(o => {
+                            const u = DB.getUserById(o.user_id);
+                            return `
+                                <tr>
+                                    <td>${App.e(o.order_reference)}</td>
+                                    <td>${App.e(u ? u.full_name : 'Unknown')}<br>
+                                        <small style="color:var(--muted);">${App.e(u ? u.email : '')}</small></td>
+                                    <td>${App.price(o.total_amount)}</td>
+                                    <td><span class="badge badge-${App.e(o.status)}">${App.e(o.status.charAt(0).toUpperCase()+o.status.slice(1))}</span></td>
+                                    <td>${new Date(o.created_at).toLocaleString('en-AU', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})}</td>
+                                    <td>
+                                        <select data-act="status" data-id="${o.id}" style="padding:.3rem;">
+                                            ${statuses.map(s => `<option value="${s}" ${s===o.status?'selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+                                        </select>
+                                    </td>
+                                </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.getElementById('statusSel').addEventListener('change', (e) => {
+                const v = e.target.value;
+                window.location.href = v ? 'orders.html?status=' + v : 'orders.html';
+            });
+            document.querySelectorAll('[data-act="status"]').forEach(sel => {
+                sel.addEventListener('change', (e) => {
+                    DB.updateOrderStatus(+sel.dataset.id, e.target.value);
+                    App.setFlash('success', 'Order status updated.');
+                    window.location.reload();
+                });
+            });
+        }
+    })();
+    </script>
+</body>
+</html>

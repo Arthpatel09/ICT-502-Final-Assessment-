@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard · ShopNest</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div class="admin-shell">
+            <aside class="admin-sidebar">
+                <h3>Admin Menu</h3>
+                <a href="index.html" class="active">📊 Dashboard</a>
+                <a href="products.html">📦 Products</a>
+                <a href="orders.html">🧾 Orders</a>
+                <a href="users.html">👥 Users</a>
+                <a href="../index.html" style="margin-top:1rem; color:var(--muted);">← Back to store</a>
+            </aside>
+            <section id="content"></section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="../assets/js/db.js"></script>
+    <script src="../assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('../');
+        const session = App.requireAdmin();
+        if (!session) return;
+
+        const products = DB.getProducts();
+        const orders = DB.getOrders();
+        const users = DB.getUsers().filter(u => u.role === 'customer');
+        const totalRevenue = orders
+            .filter(o => ['confirmed','shipped','delivered'].includes(o.status))
+            .reduce((s,o) => s + o.total_amount, 0);
+
+        const recent = orders.slice().sort((a,b)=>b.id-a.id).slice(0,5);
+        const lowStock = products.filter(p => p.is_active !== false && p.stock < 10)
+                                 .sort((a,b)=>a.stock-b.stock).slice(0,5);
+
+        let recentHtml;
+        if (recent.length === 0) {
+            recentHtml = '<p>No orders yet.</p>';
+        } else {
+            recentHtml = `
+                <table class="data-table">
+                    <thead><tr><th>Ref</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+                    <tbody>
+                        ${recent.map(o => {
+                            const u = DB.getUserById(o.user_id);
+                            return `
+                                <tr>
+                                    <td>${App.e(o.order_reference)}</td>
+                                    <td>${App.e(u ? u.full_name : 'Unknown')}</td>
+                                    <td>${App.price(o.total_amount)}</td>
+                                    <td><span class="badge badge-${App.e(o.status)}">${App.e(o.status.charAt(0).toUpperCase()+o.status.slice(1))}</span></td>
+                                    <td>${new Date(o.created_at).toLocaleDateString('en-AU')}</td>
+                                </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        let lowStockHtml;
+        if (lowStock.length === 0) {
+            lowStockHtml = '<p>All products are well stocked.</p>';
+        } else {
+            lowStockHtml = `
+                <table class="data-table">
+                    <thead><tr><th>Product</th><th>Stock</th><th>Price</th><th></th></tr></thead>
+                    <tbody>
+                        ${lowStock.map(p => `
+                            <tr>
+                                <td>${App.e(p.name)}</td>
+                                <td style="color:${p.stock<5?'#dc2626':'#92400e'};">${p.stock}</td>
+                                <td>${App.price(p.price)}</td>
+                                <td><a href="edit-product.html?id=${p.id}" class="btn btn-sm btn-outline">Restock</a></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        document.getElementById('content').innerHTML = `
+            <h1>Dashboard</h1>
+            <p style="color:var(--muted); margin-bottom:1rem;">Welcome back, ${App.e(session.full_name)}.</p>
+
+            <div class="stats-grid">
+                <div class="stat-card"><div class="label">Total Products</div><div class="value">${products.filter(p=>p.is_active!==false).length}</div></div>
+                <div class="stat-card"><div class="label">Orders</div><div class="value">${orders.length}</div></div>
+                <div class="stat-card"><div class="label">Customers</div><div class="value">${users.length}</div></div>
+                <div class="stat-card"><div class="label">Revenue</div><div class="value">${App.price(totalRevenue)}</div></div>
+            </div>
+
+            <h3 class="section-title">Recent Orders</h3>
+            ${recentHtml}
+
+            <h3 class="section-title">Low Stock (under 10)</h3>
+            ${lowStockHtml}
+        `;
+    })();
+    </script>
+</body>
+</html>

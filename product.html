@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="pageTitle">Product · ShopNest</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div id="site-header"></div>
+
+    <main class="container">
+        <div id="content"></div>
+        <div id="relatedSection"></div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+    (async function () {
+        await DB.init();
+        App.injectChrome('');
+        App.renderFlash();
+
+        const id = +App.getQueryParam('id');
+        const p = DB.getProduct(id);
+
+        if (!p || p.is_active === false) {
+            window.location.href = 'products.html';
+            return;
+        }
+
+        const cat = DB.getCategoryById(p.category_id);
+        document.getElementById('pageTitle').textContent = p.name + ' · ShopNest';
+
+        let stockHtml;
+        if (p.stock > 5) {
+            stockHtml = '<p class="stock-info">✓ In stock (' + p.stock + ' available)</p>';
+        } else if (p.stock > 0) {
+            stockHtml = '<p class="stock-info low">⚠ Only ' + p.stock + ' left in stock</p>';
+        } else {
+            stockHtml = '<p class="stock-info low">✗ Out of stock</p>';
+        }
+
+        const addToCartForm = p.stock > 0 ? `
+            <form id="addCartForm">
+                <div class="form-group" style="max-width:160px;">
+                    <label for="detailQty">Quantity</label>
+                    <input type="number" id="detailQty" name="quantity" value="1" min="1" max="${p.stock}" required>
+                </div>
+                <button class="btn btn-primary" type="submit">🛒 Add to Cart</button>
+            </form>` : '';
+
+        document.getElementById('content').innerHTML = `
+            <p style="margin-bottom:1rem;">
+                <a href="products.html">← Back to shop</a> &nbsp;|&nbsp;
+                <a href="products.html?cat=${App.e(cat ? cat.slug : '')}">${App.e(cat ? cat.name : '')}</a>
+            </p>
+            <div class="product-detail">
+                <img src="${App.e(p.image_url)}" alt="${App.e(p.name)}">
+                <div>
+                    <span class="product-cat">${App.e(cat ? cat.name : '')}</span>
+                    <h1>${App.e(p.name)}</h1>
+                    <div class="price-big" id="liveTotal">${App.price(p.price)}</div>
+                    ${stockHtml}
+                    <p style="margin:1rem 0; color:#374151;">${App.e(p.description).replace(/\n/g,'<br>')}</p>
+                    ${addToCartForm}
+                </div>
+            </div>
+        `;
+
+        // Live total
+        const qtyInput = document.getElementById('detailQty');
+        const liveTotal = document.getElementById('liveTotal');
+        function recalc() {
+            const q = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+            liveTotal.textContent = App.price(p.price * q);
+        }
+        if (qtyInput) qtyInput.addEventListener('input', recalc);
+
+        // Add to cart
+        const form = document.getElementById('addCartForm');
+        if (form) {
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                try {
+                    const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+                    DB.addToCart(p.id, qty);
+                    App.setFlash('success', p.name + ' added to cart.');
+                    window.location.reload();
+                } catch (err) {
+                    App.setFlash('error', err.message);
+                    window.location.reload();
+                }
+            });
+        }
+
+        // Related products
+        const related = DB.getActiveProducts()
+            .filter(x => x.category_id === p.category_id && x.id !== p.id)
+            .slice(0, 4);
+        if (related.length > 0) {
+            document.getElementById('relatedSection').innerHTML = `
+                <section>
+                    <h2 class="section-title">You might also like</h2>
+                    <div class="product-grid">
+                        ${related.map(r => `
+                            <div class="product-card">
+                                <a href="product.html?id=${r.id}">
+                                    <img src="${App.e(r.image_url)}" alt="${App.e(r.name)}">
+                                </a>
+                                <div class="product-body">
+                                    <a href="product.html?id=${r.id}" class="product-name">${App.e(r.name)}</a>
+                                    <div class="product-price">${App.price(r.price)}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </section>`;
+        }
+    })();
+    </script>
+</body>
+</html>
